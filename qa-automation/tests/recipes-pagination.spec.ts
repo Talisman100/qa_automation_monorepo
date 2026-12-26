@@ -67,7 +67,7 @@ test('Recipes pagination with mocked API response', async ({ page }) => {
 
   await page.goto('/');
 
-  await expect(page.locator('article')).toHaveCount(12);
+  await expect(page.locator('article')).toHaveCount(15);
 
   await expect(
     page.getByRole('button', { name: '1', exact: true })
