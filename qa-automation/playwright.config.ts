@@ -4,6 +4,8 @@ import 'dotenv/config';
 export default defineConfig({
   testDir: './tests',
 
+  globalSetup: './global-setup.ts',
+
   fullyParallel: true,
 
   forbidOnly: !!process.env.CI,
