@@ -4,9 +4,7 @@ import type {
   ResultSetHeader,
 } from 'mysql2';
 import { createDbConnection } from './db/db-client';
-import {
-  TEST_RECIPE_TITLE_PREFIX,
-} from './tests/helpers/unique-data';
+import { TEST_RECIPE_TITLE_PREFIX } from './tests/helpers/unique-data';
 
 interface TestRecipeRow extends RowDataPacket {
   id: number;
@@ -17,61 +15,51 @@ export default async function globalSetup(): Promise<void> {
   const connection = await createDbConnection();
 
   try {
-    const [rows] = await connection.execute<TestRecipeRow[]>(
-      `SELECT id, title
-       FROM recipes
-       WHERE title LIKE ?`,
-      [`${TEST_RECIPE_TITLE_PREFIX} %`],
-    );
+    const titlePattern = `${TEST_RECIPE_TITLE_PREFIX} %`;
+    const suffixPattern = '^[0-9]+-[0-9]{13}$';
+
+    const condition = `
+      title LIKE ?
+      AND BINARY LEFT(title, CHAR_LENGTH(?)) = BINARY ?
+      AND SUBSTRING(title, CHAR_LENGTH(?) + 1) REGEXP ?
+    `;
 
     const prefix = `${TEST_RECIPE_TITLE_PREFIX} `;
 
-    const testRecipes = rows.filter((row) => {
-      return (
-        row.title.startsWith(prefix) &&
-        /^\d+-\d{13}$/.test(
-          row.title.slice(prefix.length)
-        )
-      );
-    });
+    const params = [
+      titlePattern,
+      prefix,
+      prefix,
+      prefix,
+      suffixPattern,
+    ];
+
+    // Count test recipes before cleanup
+    const [rows] = await connection.execute<TestRecipeRow[]>(
+      `SELECT id, title
+       FROM recipes
+       WHERE ${condition}`,
+      params
+    );
 
     console.log(
-      `Test recipes found: ${testRecipes.length}`
+      `[global-setup] Test recipes found: ${rows.length}`
     );
 
-    console.table(testRecipes);
-
-    if (process.env.ALLOW_TEST_CLEANUP !== 'true') {
-      console.log('Cleanup disabled. Preview only.');
-      return;
-    }
-
-    if (testRecipes.length === 0) {
-      console.log('Test recipes deleted: 0');
-      return;
-    }
-
-    const placeholders = testRecipes
-      .map(() => '(?, ?)')
-      .join(', ');
-
-    const values = testRecipes.flatMap(
-      (recipe) => [recipe.id, recipe.title]
-    );
-
+    // Delete test recipes in a single query
     const [result] = await connection.execute<ResultSetHeader>(
       `DELETE FROM recipes
-       WHERE (id, title) IN (${placeholders})`,
-      values,
+       WHERE ${condition}`,
+      params
     );
 
     console.log(
-      `Test recipes deleted: ${result.affectedRows}`
+      `[global-setup] Test recipes deleted: ${result.affectedRows}`
     );
 
-    console.log('Test data cleanup completed.');
+    console.log('[global-setup] Test data cleanup completed.');
   } finally {
     await connection.end();
-    console.log('Database connection closed.');
+    console.log('[global-setup] Database connection closed.');
   }
 }
