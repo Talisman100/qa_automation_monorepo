@@ -1,6 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
 import 'dotenv/config';
 
+const isCI = process.env.CI === 'true';
+
+const browserConfig = isCI
+  ? {
+      ...devices['Desktop Chrome'],
+    }
+  : {
+      ...devices['Desktop Edge'],
+      channel: 'msedge',
+    };
+
 export default defineConfig({
   testDir: './tests',
 
@@ -8,13 +19,19 @@ export default defineConfig({
 
   fullyParallel: true,
 
-  forbidOnly: !!process.env.CI,
+  forbidOnly: isCI,
 
-  retries: process.env.CI ? 2 : 0,
+  retries: isCI ? 2 : 0,
 
-  workers: process.env.CI ? 2 : undefined,
+  workers: isCI ? 1 : undefined,
 
-  reporter: 'html',
+  reporter: [
+    ['html', {
+      outputFolder: 'playwright-report',
+      open: 'never',
+    }],
+    ['list'],
+  ],
 
   use: {
     baseURL: process.env.BASE_URL || 'http://localhost:5173',
@@ -28,8 +45,7 @@ export default defineConfig({
       name: 'setup',
       testMatch: /auth\.setup\.ts$/,
       use: {
-        ...devices['Desktop Edge'],
-        channel: 'msedge',
+        ...browserConfig,
       },
     },
 
@@ -37,8 +53,7 @@ export default defineConfig({
       name: 'chromium',
       testIgnore: [/locale\.spec\.ts$/, /auth\.setup\.ts$/],
       use: {
-        ...devices['Desktop Edge'],
-        channel: 'msedge',
+        ...browserConfig,
       },
       dependencies: ['setup'],
     },
@@ -47,8 +62,7 @@ export default defineConfig({
       name: 'chromium-ua',
       testMatch: /locale\.spec\.ts$/,
       use: {
-        ...devices['Desktop Edge'],
-        channel: 'msedge',
+        ...browserConfig,
         locale: 'uk-UA',
       },
     },
@@ -57,8 +71,7 @@ export default defineConfig({
       name: 'chromium-en',
       testMatch: /locale\.spec\.ts$/,
       use: {
-        ...devices['Desktop Edge'],
-        channel: 'msedge',
+        ...browserConfig,
         locale: 'en-US',
       },
     },
@@ -67,8 +80,7 @@ export default defineConfig({
       name: 'chromium-pl',
       testMatch: /locale\.spec\.ts$/,
       use: {
-        ...devices['Desktop Edge'],
-        channel: 'msedge',
+        ...browserConfig,
         locale: 'pl-PL',
       },
     },
