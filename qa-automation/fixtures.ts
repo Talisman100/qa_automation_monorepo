@@ -3,11 +3,14 @@ import type { Page } from '@playwright/test';
 import { LoginPage } from './pageObjects/LoginPage';
 import { AddRecipePage } from './pageObjects/AddRecipePage';
 import path from 'node:path';
+import type { Connection } from 'mysql2/promise';
+import { createDbConnection } from './db/db-client';
 
 type Fixtures = {
   loginPage: LoginPage;
   authenticatedPage: Page;
   addRecipePage: AddRecipePage;
+  db: Connection;
 };
 
 export const test = base.extend<Fixtures>({
@@ -48,5 +51,16 @@ export const test = base.extend<Fixtures>({
 
     await use(addRecipePage);
   },
+
+  db: async ({}, use) => {
+    const connection = await createDbConnection();
+
+    try {
+      await use(connection);
+    } finally {
+      await connection.end();
+    }
+  },
 });
+
 export { expect };
