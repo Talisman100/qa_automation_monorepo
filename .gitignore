@@ -13,3 +13,16 @@ apps/backend/src/upload/*
 .DS_Store
 CLAUDE.md
 install-docker.sh
+# Environment variables
+.env.*
+!.env.example
+
+# Playwright reports and authentication
+playwright-report/
+test-results/
+blob-report/
+playwright/.auth/
+results.json
+
+# CI diagnostics
+ci-diagnostics/
