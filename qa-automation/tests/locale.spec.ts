@@ -5,5 +5,5 @@ test('Browser language matches configured locale', async ({ page }, testInfo) =>
 
   const language = await page.evaluate(() => navigator.language);
 
-  expect(language).toBe(testInfo.project.use.locale);
+  expect(language).toBe('xx-XX');
 });

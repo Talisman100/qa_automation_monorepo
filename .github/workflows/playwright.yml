@@ -51,6 +51,7 @@ jobs:
         run: docker build -t qa-automation-tests ./qa-automation
 
       - name: Run autotests in Docker
+        id: playwright
         shell: bash
         env:
           CI: 'true'
@@ -70,12 +71,15 @@ jobs:
 
           mkdir -p qa-automation/playwright-report qa-automation/test-results
 
+          touch qa-automation/results.json
+
           docker run --rm --init --ipc=host --network host \
             -e CI -e BASE_URL \
             -e DB_HOST -e DB_PORT -e DB_USER -e DB_PASSWORD -e DB_NAME \
             -e TEST_EMAIL -e TEST_PASSWORD \
             -v "${GITHUB_WORKSPACE}/qa-automation/playwright-report:/app/playwright-report" \
             -v "${GITHUB_WORKSPACE}/qa-automation/test-results:/app/test-results" \
+            -v "${GITHUB_WORKSPACE}/qa-automation/results.json:/app/results.json" \
             qa-automation-tests
 
       - name: Upload Playwright report
@@ -85,6 +89,40 @@ jobs:
           name: playwright-report
           path: qa-automation/playwright-report/
           retention-days: 14
+
+      - name: Upload JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-json-report
+          path: qa-automation/results.json
+          retention-days: 14
+
+      - name: Send failed tests to Jira
+        if: ${{ failure() && steps.playwright.outcome == 'failure' }}
+        shell: bash
+        env:
+          JIRA_WEBHOOK_URL: ${{ secrets.JIRA_WEBHOOK_URL }}
+          JIRA_SECRET: ${{ secrets.JIRA_SECRET }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ ! -s qa-automation/results.json ]; then
+            echo "JSON report is missing or empty"
+            exit 1
+          fi
+
+          docker run --rm \
+            -e CI=true \
+            -e JIRA_WEBHOOK_URL \
+            -e JIRA_SECRET \
+            -e GITHUB_SERVER_URL \
+            -e GITHUB_REPOSITORY \
+            -e GITHUB_RUN_ID \
+            -v "${GITHUB_WORKSPACE}/qa-automation/results.json:/app/results.json:ro" \
+            qa-automation-tests \
+            npx tsx scripts/send-to-jira.ts
 
       - name: Collect CI diagnostics
         if: always()

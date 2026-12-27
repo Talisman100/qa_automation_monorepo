@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-  "scripts": {},
+  "scripts": {
+    "report:jira": "tsx --env-file=.env scripts/send-to-jira.ts"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -15,6 +17,8 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
-    "mysql2": "^3.27.0"
+    "axios": "^1.23.0",
+    "mysql2": "^3.27.0",
+    "tsx": "^4.23.16"
   }
 }
