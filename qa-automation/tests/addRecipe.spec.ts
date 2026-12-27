@@ -7,29 +7,7 @@ test('User should successfully create a new recipe', async ({
 }, testInfo) => {
   const recipe = generateRecipe(testInfo.workerIndex);
 
-  await addRecipePage.uploadPhoto(recipe.photo);
-
-  await addRecipePage.fillGeneralInformation(
-    recipe.title,
-    recipe.description,
-    recipe.cookingTime,
-    recipe.calories
-  );
-
-  await addRecipePage.selectCategory(recipe.category);
-
-  for (const ingredient of recipe.ingredients) {
-    await addRecipePage.addIngredient(
-      ingredient.name,
-      ingredient.amount
-    );
-  }
-
-  await addRecipePage.fillInstructions(
-    recipe.instructions
-  );
-
-  await addRecipePage.publishRecipe();
+  await addRecipePage.createRecipe(recipe);
 
   await expect(authenticatedPage).toHaveURL(
     /\/recipes\/\d+$/,

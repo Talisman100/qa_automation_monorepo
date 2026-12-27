@@ -1,5 +1,6 @@
 import type { Page, Locator } from '@playwright/test';
 import * as path from 'node:path';
+import type { Recipe } from '../types/recipe';
 
 export class AddRecipePage {
   readonly page: Page;
@@ -107,17 +108,41 @@ export class AddRecipePage {
   }
 
   async uploadPhoto(fileName: string): Promise<void> {
-    const filePath = path.resolve(
-      process.cwd(),
-      'test-data',
-      fileName
-    );
+  const filePath = path.resolve(
+    __dirname,
+    '..',
+    'test-data',
+    fileName
+  );
 
-    await this.photoInput.setInputFiles(filePath);
-  }
+  await this.photoInput.setInputFiles(filePath);
+}
 
   async publishRecipe(): Promise<void> {
     await this.publishButton.click();
+  }
+  async createRecipe(recipe: Recipe): Promise<void> {
+    await this.uploadPhoto(recipe.photo);
+
+    await this.fillGeneralInformation(
+      recipe.title,
+      recipe.description,
+      recipe.cookingTime,
+      recipe.calories
+    );
+
+    await this.selectCategory(recipe.category);
+
+    for (const ingredient of recipe.ingredients) {
+      await this.addIngredient(
+        ingredient.name,
+        ingredient.amount
+      );
+    }
+
+    await this.fillInstructions(recipe.instructions);
+
+    await this.publishRecipe();
   }
 }
 

@@ -45,7 +45,9 @@ export default async function globalSetup(): Promise<void> {
     console.log(
       `[global-setup] Test recipes found: ${rows.length}`
     );
-
+    for (const recipe of rows) {
+      console.log(`[global-setup] Recipe to delete: ${recipe.title}`);
+    }
     // Delete test recipes in a single query
     const [result] = await connection.execute<ResultSetHeader>(
       `DELETE FROM recipes

@@ -19,30 +19,7 @@ test('Created recipe should be saved correctly in the database', async ({
 }, testInfo) => {
   const recipe = generateRecipe(testInfo.workerIndex);
 
-  // Create recipe through the user interface
-  await addRecipePage.uploadPhoto(recipe.photo);
-
-  await addRecipePage.fillGeneralInformation(
-    recipe.title,
-    recipe.description,
-    recipe.cookingTime,
-    recipe.calories
-  );
-
-  await addRecipePage.selectCategory(recipe.category);
-
-  for (const ingredient of recipe.ingredients) {
-    await addRecipePage.addIngredient(
-      ingredient.name,
-      ingredient.amount
-    );
-  }
-
-  await addRecipePage.fillInstructions(
-    recipe.instructions
-  );
-
-  await addRecipePage.publishRecipe();
+  await addRecipePage.createRecipe(recipe);
 
   // Verify successful recipe creation in UI
   await expect(authenticatedPage).toHaveURL(

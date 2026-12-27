@@ -3,14 +3,9 @@ import 'dotenv/config';
 
 const isCI = process.env.CI === 'true';
 
-const browserConfig = isCI
-  ? {
-      ...devices['Desktop Chrome'],
-    }
-  : {
-      ...devices['Desktop Edge'],
-      channel: 'msedge',
-    };
+const browserConfig = {
+  ...devices['Desktop Chrome'],
+};
 
 export default defineConfig({
   testDir: './tests',
