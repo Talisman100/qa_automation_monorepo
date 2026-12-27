@@ -21,11 +21,14 @@ export default defineConfig({
   workers: isCI ? 1 : undefined,
 
   reporter: [
+    ['list'],
     ['html', {
       outputFolder: 'playwright-report',
       open: 'never',
     }],
-    ['list'],
+    ['json', {
+      outputFile: 'results.json',
+    }],
   ],
 
   use: {
