@@ -16,7 +16,7 @@ export default defineConfig({
 
   forbidOnly: isCI,
 
-  retries: isCI ? 2 : 0,
+  retries: isCI ? 1 : 0,
 
   workers: isCI ? 1 : undefined,
 
@@ -30,7 +30,7 @@ export default defineConfig({
 
   use: {
     baseURL: process.env.BASE_URL || 'http://localhost:5173',
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
