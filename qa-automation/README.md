@@ -176,3 +176,53 @@ The following areas are excluded from the current automation scope:
 - Test coverage planning: completed.
 - New API and UI automated tests: planned.
 - Final CI verification: pending.
+
+## 12. Test Suite Cleanup and Refactoring
+
+### Removed educational artifacts
+
+- `tests/locale.spec.ts` — verified browser locale configuration
+  rather than Tasteorama functionality.
+- `db/queries/recipes-per-user.sql` — unused educational SQL query.
+- Removed three locale-specific Playwright projects.
+
+### Refactored existing tests
+
+- Merged `recipe-db-check.spec.ts` into `addRecipe.spec.ts`.
+- Replaced direct database assertions with real API assertions.
+- Preserved UI verification of successful recipe creation.
+- Added verification of recipe fields, ingredients and image URL.
+- Improved test reporting using `test.step()`.
+
+### Preserved test infrastructure
+
+- Page Objects.
+- Fixtures and authentication setup.
+- Test data generators and TypeScript types.
+- Database connection and test data cleanup.
+- Mocked pagination test.
+- Docker configuration.
+- GitHub Actions workflow.
+- Jira integration.
+- HTML and JSON reporting.
+
+Database access is retained for test data preparation and cleanup,
+not for product functionality assertions.
+
+### Local validation results
+
+| Metric | Before cleanup | After cleanup |
+|---|---:|---:|
+| Test files | 7 | 5 |
+| Test executions including setup | 10 | 6 |
+| Passed | 10 | 6 |
+| Failed | 0 | 0 |
+| Flaky | 0 | 0 |
+| Skipped | 0 | 0 |
+| Execution time | 15.2 s | 9.4 s |
+
+All remaining tests passed successfully in the local environment.
+
+GitHub Actions validation is pending.
+
+Step 2: Test suite cleanup and refactoring completed locally.

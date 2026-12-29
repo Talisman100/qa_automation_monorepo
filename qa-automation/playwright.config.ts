@@ -49,38 +49,11 @@ export default defineConfig({
 
     {
       name: 'chromium',
-      testIgnore: [/locale\.spec\.ts$/, /auth\.setup\.ts$/],
+      testIgnore: /auth\.setup\.ts$/,
       use: {
         ...browserConfig,
       },
       dependencies: ['setup'],
-    },
-
-    {
-      name: 'chromium-ua',
-      testMatch: /locale\.spec\.ts$/,
-      use: {
-        ...browserConfig,
-        locale: 'uk-UA',
-      },
-    },
-
-    {
-      name: 'chromium-en',
-      testMatch: /locale\.spec\.ts$/,
-      use: {
-        ...browserConfig,
-        locale: 'en-US',
-      },
-    },
-
-    {
-      name: 'chromium-pl',
-      testMatch: /locale\.spec\.ts$/,
-      use: {
-        ...browserConfig,
-        locale: 'pl-PL',
-      },
     },
   ],
 });
