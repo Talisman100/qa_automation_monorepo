@@ -1,15 +1,9 @@
 import { test, expect } from '../fixtures';
 import { generateRecipe } from './helpers/recipeData';
-import type { RecipeData } from '../types/api';
-
-interface RecipeDetailsResponseBody {
-  status: number;
-  message: string;
-  data: RecipeData;
-}
+import type { RecipeResponseBody } from '../types/api';
 
 const API_BASE_URL =
-  process.env.API_BASE_URL || 'http://localhost:4040/api';
+  process.env.API_BASE_URL || 'http://localhost:4040';
 
 test('User should successfully create a new recipe', async ({
   addRecipePage,
@@ -42,13 +36,13 @@ test('User should successfully create a new recipe', async ({
 
   await test.step('Verify created recipe through API', async () => {
     const response = await request.get(
-      `${API_BASE_URL}/recipes/${recipeId}`
-    );
+  `${API_BASE_URL}/api/recipes/${recipeId}`
+);
 
     expect(response.status()).toBe(200);
 
-    const body: RecipeDetailsResponseBody =
-      await response.json();
+    const body: RecipeResponseBody =
+  await response.json();
 
     expect(body.status).toBe(200);
 

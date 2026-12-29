@@ -56,6 +56,7 @@ jobs:
         env:
           CI: 'true'
           BASE_URL: http://localhost:5173
+          API_BASE_URL: http://localhost:4040
           DB_HOST: 127.0.0.1
           DB_PORT: '3307'
           DB_USER: ${{ secrets.DB_USER }}
@@ -74,7 +75,7 @@ jobs:
           touch qa-automation/results.json
 
           docker run --rm --init --ipc=host --network host \
-            -e CI -e BASE_URL \
+               -e CI -e BASE_URL -e API_BASE_URL \
             -e DB_HOST -e DB_PORT -e DB_USER -e DB_PASSWORD -e DB_NAME \
             -e TEST_EMAIL -e TEST_PASSWORD \
             -v "${GITHUB_WORKSPACE}/qa-automation/playwright-report:/app/playwright-report" \

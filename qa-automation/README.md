@@ -226,3 +226,249 @@ All remaining tests passed successfully in the local environment.
 GitHub Actions validation is pending.
 
 Step 2: Test suite cleanup and refactoring completed locally.
+
+## 13. API Test Coverage
+
+API tests are implemented within the existing Playwright
+automation framework using the Swagger documentation of
+the running Tasteorama application as the contract source.
+
+### 13.1. API Coverage Matrix
+
+| Method | Endpoint | Positive tests | Negative tests | Coverage notes |
+|---|---|---|---|---|
+| POST | /api/auth/register | AUTH-001 | AUTH-002, AUTH-003 | Registration, duplicate email, validation |
+| POST | /api/auth/login | AUTH-004 | AUTH-005–007 | Valid login, invalid credentials, missing password, unknown user |
+| POST | /api/auth/logout | AUTH-008 | AUTH-009, AUTH-010 | Two known contract discrepancies |
+| GET | /api/users/current | USERS-001 | USERS-002, USERS-003 | Missing and invalid token |
+| GET | /api/categories | CAT-001 | Not automated | No reproducible contract-based negative scenario |
+| GET | /api/ingredients | ING-001 | Not automated | No reproducible contract-based negative scenario |
+| POST | /api/recipes | REC-001 | REC-002–005 | Multipart creation, validation and authorization |
+| GET | /api/recipes | REC-006–008 | REC-009* | Pagination, ingredient filter, invalid parameter fallback |
+| GET | /api/recipes/own | REC-010–012 | REC-013 | Ownership, empty list, pagination and authorization |
+| GET | /api/recipes/{recipeId} | REC-014 | REC-015, REC-016 | Missing and invalid recipe ID |
+| DELETE | /api/recipes/{recipeId} | REC-017 | REC-018–021 | Authorization, ownership, missing and invalid ID |
+| POST | /api/recipes/favorites/{recipeId} | FAV-001 | FAV-002, FAV-003 | Duplicate favorite and authorization |
+| GET | /api/recipes/favorites | FAV-004–006 | FAV-007 | Empty list, pagination and authorization |
+| DELETE | /api/recipes/favorites/{recipeId} | FAV-008 | FAV-009, FAV-010 | Authorization and known 404 discrepancy |
+
+Test IDs in the source files use the API- prefix.
+
+* REC-009 verifies the actual fallback behavior for invalid
+pagination parameters. It is not a contract-based rejection
+test because the backend returns HTTP 200.
+
+### 13.2. Coverage Summary
+
+| API group | Operations | Automated tests |
+|---|---:|---:|
+| Auth | 3 | 10 |
+| Users | 1 | 3 |
+| Categories | 1 | 1 |
+| Ingredients | 1 | 1 |
+| Recipes | 5 | 21 |
+| Favorites | 3 | 10 |
+| Total | 14 | 46 |
+
+- Swagger operation coverage: 14/14 (100%).
+- Positive scenario coverage: 14/14 (100%).
+- Negative rejection scenarios implemented: 11/14 (78.6%).
+- API tests: 46.
+- Regular successful API tests: 43.
+- Known expected failures: 3.
+
+Operation coverage does not imply full contract compliance.
+
+### 13.3. Test Architecture
+
+API tests are organized into six specification files:
+
+- tests/api/auth.api.spec.ts
+- tests/api/users.api.spec.ts
+- tests/api/categories.api.spec.ts
+- tests/api/ingredients.api.spec.ts
+- tests/api/recipes.api.spec.ts
+- tests/api/favorites.api.spec.ts
+
+The existing Playwright framework is extended with:
+
+- A dedicated API project.
+- API_BASE_URL configuration.
+- Shared TypeScript response types.
+- Reusable API authentication helpers.
+- Reusable recipe creation and deletion helpers.
+- Isolated API user fixtures.
+- Automatic test data cleanup.
+
+API_BASE_URL represents the backend origin without the
+/api suffix. API endpoint paths include /api explicitly.
+
+The API project does not depend on the UI authentication
+setup project.
+
+### 13.4. Authentication and Test Data Isolation
+
+Each authenticated API test uses a separately generated
+test account with a unique email address.
+
+API tests never log in using the account reserved for UI
+storageState.
+
+This prevents session invalidation caused by repeated
+login requests using the same account.
+
+Tests requiring multiple users use independent API request
+contexts and separate access tokens.
+
+Test recipes are created dynamically. Existing shared
+recipe IDs are not hardcoded.
+
+Public catalog tests rely on the application's seeded
+categories, ingredients and recipes.
+
+Database access is restricted to test data setup and
+cleanup. Functional assertions are performed through
+API responses or the UI.
+
+Generated API users are removed after each test using
+restricted email-based cleanup. Related database records
+are removed through foreign key cascade rules.
+
+Uploaded image files may remain on the backend filesystem
+after recipe or user deletion.
+
+### 13.5. Known Contract Discrepancies
+
+| ID | Operation | Expected or documented behavior | Actual behavior |
+|---|---|---|---|
+| CD-001 | POST auth/logout | Bearer authentication required | Unauthenticated request returns 204 |
+| CD-002 | POST auth/logout | Missing session returns 404 | Returns 204 |
+| CD-003 | DELETE favorites/{recipeId} | Missing favorite returns 404 | Returns 204 |
+| CD-004 | GET ingredients | Ingredient ID documented as integer | ID is a string |
+| CD-005 | Recipe responses | Owner field documented as owner | Returns owner_id as a number |
+| CD-006 | User and recipe responses | CamelCase timestamp fields in schemas | Snake_case timestamp fields |
+| CD-007 | GET recipes/own | Pagination fields at response root | Pagination nested inside data |
+| CD-008 | GET recipes | Documented response schema does not describe the actual paginated envelope | Returns nested paginated data |
+| CD-009 | POST recipes | Multipart response documented | JSON response returned |
+| CD-010 | GET/DELETE recipes/{recipeId} | Invalid ID response not documented | Returns 400 |
+| CD-011 | POST favorites/{recipeId} | 401 response not explicitly documented | Returns 401 without authorization |
+| CD-012 | POST auth/login | Access token described as JWT | Backend generates an opaque token |
+
+Known expected-failure tests:
+
+- API-AUTH-009
+- API-AUTH-010
+- API-FAV-010
+
+These tests preserve the expected contract behavior
+instead of changing assertions to accept known discrepancies.
+
+For API-AUTH-009, HTTP 401 is inferred from the declared
+bearer authentication requirement rather than an explicitly
+documented logout response.
+
+For API-FAV-010, the expected-failure annotation applies
+only when the known HTTP 204 response is received.
+
+Other response structure discrepancies are documented
+while functional tests validate the actual API response.
+
+The backend and Swagger files were not modified to make
+automation tests pass.
+
+### 13.6. Negative Coverage Limitations
+
+GET /api/categories and GET /api/ingredients:
+
+- Public endpoints without required request parameters.
+- No reproducible contract-based client rejection scenario
+  was identified.
+- Empty database results are returned as HTTP 200.
+- Documented 404 and 500 responses were not automated.
+- Shared reference data is not deleted to force errors.
+
+GET /api/recipes:
+
+- Invalid non-numeric pagination parameters are replaced
+  with default values.
+- No documented and reproducible client rejection scenario
+  was identified.
+- REC-009 covers the actual fallback behavior.
+- Server failures are not intentionally induced.
+
+Additional limitations:
+
+- Pagination boundary enforcement is incomplete in the
+  backend implementation.
+- Pagination ordering may be unstable when multiple
+  recipes have identical creation timestamps.
+- Empty favorites are returned as HTTP 200 rather than
+  an error response.
+- Full schema conformance is not claimed.
+
+All 14 Swagger operations are included in automation.
+The three negative coverage limitations are explicitly
+documented rather than hidden or represented as complete
+contract coverage.
+
+### 13.7. Running API Tests
+
+From the qa-automation directory:
+
+    npx playwright test --project=api
+
+Run API tests with four parallel workers:
+
+    npx playwright test --project=api --workers=4
+
+Repeat API tests three times:
+
+    npx playwright test --project=api --workers=4 --repeat-each=3
+
+Run the complete API and UI suite:
+
+    npx playwright test --workers=4
+
+TypeScript validation:
+
+    npx tsc --noEmit
+
+On Windows PowerShell, npx.cmd can be used instead of npx.
+
+### 13.8. Local Validation Results
+
+| Validation | Result |
+|---|---|
+| API tests implemented | 46 |
+| Swagger operations covered | 14/14 |
+| Repeated parallel API execution | 138 passed |
+| Initial combined API and UI execution | 51 passed, 1 failed |
+| Combined execution after URL correction | 52 passed |
+| Unexpected failures in final combined run | 0 |
+
+The initial combined execution identified an incorrect API
+URL in addRecipe.spec.ts after introducing the dedicated
+API project.
+
+The API_BASE_URL convention was corrected and the existing
+shared RecipeResponseBody type was reused.
+
+The final combined execution completed successfully.
+
+Playwright includes expected failures in its successful
+execution count. Therefore, 52 passed does not mean that
+all 52 checks fully conform to the Swagger contract.
+
+### 13.9. CI Integration
+
+The existing GitHub Actions workflow is preserved and
+extended with API_BASE_URL configuration.
+
+API and UI tests use the same Playwright execution
+workflow, HTML report, JSON report and Jira integration.
+
+Local execution has been validated.
+
+GitHub Actions execution and Jira integration verification
+remain pending until the final branch is pushed and a
+pull request is created.

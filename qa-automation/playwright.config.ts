@@ -49,11 +49,26 @@ export default defineConfig({
 
     {
       name: 'chromium',
-      testIgnore: /auth\.setup\.ts$/,
+      testIgnore: [
+        /auth\.setup\.ts$/,
+        /\.api\.spec\.ts$/,
+      ],
       use: {
         ...browserConfig,
       },
       dependencies: ['setup'],
+    },
+
+    {
+      name: 'api',
+      testMatch: /\.api\.spec\.ts$/,
+      use: {
+        baseURL: process.env.API_BASE_URL || 'http://localhost:4040',
+        storageState: {
+          cookies: [],
+          origins: [],
+        },
+      },
     },
   ],
 });
