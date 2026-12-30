@@ -1,0 +1,146 @@
+name: Playwright Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  playwright-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start application
+        shell: bash
+        env:
+          MYSQL_USER: ${{ secrets.DB_USER }}
+          MYSQL_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          MYSQL_DB: headliner_db
+          VITE_API_URL: http://localhost:4040
+        run: |
+          : "${MYSQL_USER:?MYSQL_USER is missing}"
+          : "${MYSQL_PASSWORD:?MYSQL_PASSWORD is missing}"
+          docker compose up -d --build
+
+      - name: Wait for frontend and backend
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          echo "Waiting for frontend..."
+
+          until curl -fsSL --connect-timeout 5 --max-time 10 \
+            http://localhost:5173 > /dev/null; do
+            sleep 5
+          done
+
+          echo "Waiting for backend..."
+
+          until curl -fsSL --connect-timeout 5 --max-time 10 \
+            http://localhost:4040/api-docs > /dev/null; do
+            sleep 5
+          done
+
+          echo "Application is ready"
+
+      - name: Build Playwright Docker image
+        run: docker build -t qa-automation-tests ./qa-automation
+
+      - name: Run autotests in Docker
+        id: playwright
+        shell: bash
+        env:
+          CI: 'true'
+          BASE_URL: http://localhost:5173
+          API_BASE_URL: http://localhost:4040
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3307'
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: headliner_db
+          TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
+          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+        run: |
+          : "${DB_USER:?DB_USER is missing}"
+          : "${DB_PASSWORD:?DB_PASSWORD is missing}"
+          : "${TEST_EMAIL:?TEST_EMAIL is missing}"
+          : "${TEST_PASSWORD:?TEST_PASSWORD is missing}"
+
+          mkdir -p qa-automation/playwright-report qa-automation/test-results
+
+          touch qa-automation/results.json
+
+          docker run --rm --init --ipc=host --network host \
+               -e CI -e BASE_URL -e API_BASE_URL \
+            -e DB_HOST -e DB_PORT -e DB_USER -e DB_PASSWORD -e DB_NAME \
+            -e TEST_EMAIL -e TEST_PASSWORD \
+            -v "${GITHUB_WORKSPACE}/qa-automation/playwright-report:/app/playwright-report" \
+            -v "${GITHUB_WORKSPACE}/qa-automation/test-results:/app/test-results" \
+            -v "${GITHUB_WORKSPACE}/qa-automation/results.json:/app/results.json" \
+            qa-automation-tests
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: qa-automation/playwright-report/
+          retention-days: 14
+
+      - name: Upload JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-json-report
+          path: qa-automation/results.json
+          retention-days: 14
+
+      - name: Send failed tests to Jira
+        if: ${{ failure() && steps.playwright.outcome == 'failure' }}
+        shell: bash
+        env:
+          JIRA_WEBHOOK_URL: ${{ secrets.JIRA_WEBHOOK_URL }}
+          JIRA_SECRET: ${{ secrets.JIRA_SECRET }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ ! -s qa-automation/results.json ]; then
+            echo "JSON report is missing or empty"
+            exit 1
+          fi
+
+          docker run --rm \
+            -e CI=true \
+            -e JIRA_WEBHOOK_URL \
+            -e JIRA_SECRET \
+            -e GITHUB_SERVER_URL \
+            -e GITHUB_REPOSITORY \
+            -e GITHUB_RUN_ID \
+            -v "${GITHUB_WORKSPACE}/qa-automation/results.json:/app/results.json:ro" \
+            qa-automation-tests \
+            npx tsx scripts/send-to-jira.ts
+
+      - name: Collect CI diagnostics
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p ci-diagnostics
+          docker compose ps -a > ci-diagnostics/containers.txt
+          docker compose logs --no-color --timestamps > ci-diagnostics/docker-logs.txt 2>&1
+
+      - name: Upload CI diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-diagnostics
+          path: ci-diagnostics/
+          retention-days: 14
+
+      - name: Stop application
+        if: always()
+        run: docker compose down -v
