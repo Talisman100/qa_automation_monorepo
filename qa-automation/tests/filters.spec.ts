@@ -1,7 +1,10 @@
+
 import { test, expect } from '../fixtures';
 import type { Page } from '@playwright/test';
 
 import { HomePage } from '../pageObjects/HomePage';
+import { loginApiUser } from './helpers/api-auth';
+import { createApiRecipe } from './helpers/api-recipes';
 
 import type {
   RecipesListResponseBody,
@@ -69,6 +72,37 @@ async function verifyFilteredCatalog(
 }
 
 test.describe('Recipe filters', () => {
+  test.beforeEach(async ({
+    apiRequest,
+    registeredUiUser,
+  }, testInfo) => {
+    await test.step('Prepare independent recipe data via API', async () => {
+      const accessToken = await loginApiUser(
+        apiRequest,
+        {
+          email: registeredUiUser.email,
+          password: registeredUiUser.password,
+        }
+      );
+
+      const recipe = await createApiRecipe(
+        apiRequest,
+        {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        testInfo.workerIndex
+      );
+
+      expect(recipe.data.category).toBe('Soup');
+
+      expect(
+        recipe.data.ingredients.some(
+          item => item.name === 'Egg'
+        )
+      ).toBe(true);
+    });
+  });
+
   test('UI-009 User can filter recipes by category', async ({
     page,
   }) => {
@@ -212,6 +246,16 @@ test.describe('Recipe filters', () => {
 
       const body: RecipesListResponseBody =
         await response.json();
+
+      for (const recipe of body.data.data) {
+        expect(recipe.category).toBe('Soup');
+
+        expect(
+          recipe.ingredients.some(
+            item => item.name.toLowerCase().includes('egg')
+          )
+        ).toBe(true);
+      }
 
       await verifyFilteredCatalog(homePage, body);
     });
