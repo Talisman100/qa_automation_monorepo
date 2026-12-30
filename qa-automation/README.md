@@ -564,3 +564,169 @@ failure executions and does not imply full contract compliance.
 
 Step 4: UI implementation and repeated regression completed locally.
 GitHub Actions and Jira verification remain pending.
+
+## 15. Database Audit and Final Local Validation (Step 5)
+
+### 15.1. Database connection and cleanup
+
+The existing MySQL connection helper, global setup and test fixtures were reviewed and reused.
+
+- MySQL is used only for test data preparation, cleanup and cleanup verification.
+- Functional assertions are performed through API and UI tests.
+- Database connections are closed in finally blocks.
+- API and UI tests use isolated generated test users.
+- Cleanup is restricted to known test data patterns.
+- The configured authentication setup account is protected from user cleanup.
+- No changes to the application database schema were required.
+
+### 15.2. Environment variables and secrets
+
+- Local .env files are excluded from Git.
+- Playwright authentication storage is excluded from Git.
+- Environment templates were reviewed.
+- Test credentials and Jira secrets are supplied through environment variables.
+- GitHub Actions uses GitHub Secrets for sensitive configuration.
+- No new secrets were added during Step 5.
+
+The existing demonstration MySQL password is intended for local development only. A complete historical Git secret scan was outside the scope of this audit.
+
+### 15.3. Local validation results
+
+Validation commands executed from the qa-automation directory:
+
+    npx tsc --noEmit
+    npx playwright test --project=api --workers=4
+    npx playwright test --project=chromium --workers=4
+    npx playwright test --workers=4
+
+| Metric | Result |
+|---|---:|
+| API tests | 46 |
+| UI tests | 20 |
+| Authentication setup | 1 |
+| Total executions | 67 |
+| Successful executions excluding expected failures | 64 |
+| Expected failures | 3 |
+| Unexpected failures | 0 |
+| Final Playwright summary | 67 passed |
+| Final regression duration | 45.6 seconds |
+| Remaining generated test users | 0 |
+| Remaining generated test recipes | 0 |
+
+The final regression was executed with four workers.
+
+Playwright includes expected failures in its successful execution count. Therefore, 67 passed does not imply full API contract compliance.
+
+The database cleanup audit confirmed zero remaining users and recipes matching the known generated test data patterns. The database connection was closed successfully.
+
+### 15.4. Known API discrepancies prepared for Jira
+
+The following identifiers are internal references, not existing Jira issue keys. Priorities are proposed and subject to review.
+
+#### BUG-001: Logout returns 204 without authorization
+
+- Test: API-AUTH-009
+- Endpoint: POST /api/auth/logout
+- Proposed priority: P2
+- Classification: Authorization contract discrepancy
+
+Steps to reproduce:
+
+1. Send a logout request without authorization or session cookies.
+2. Check the HTTP response status.
+
+Expected result: HTTP 401 based on the bearer authentication requirement.
+
+Actual result: HTTP 204 No Content.
+
+Swagger declares bearer authentication but does not explicitly document a 401 response for this operation. The logout route does not use authentication middleware.
+
+The intended authentication requirements should be confirmed before changing application behavior.
+
+#### BUG-002: Logout returns 204 for a nonexistent session
+
+- Test: API-AUTH-010
+- Endpoint: POST /api/auth/logout
+- Proposed priority: P2
+- Classification: API contract discrepancy
+
+Steps to reproduce:
+
+1. Register and authenticate a test user.
+2. Invalidate the original session.
+3. Send a logout request using the obsolete session cookies.
+4. Check the HTTP response status.
+
+Expected result: HTTP 404 according to the documented error response.
+
+Actual result: HTTP 204 No Content.
+
+The logout service executes a DELETE operation without checking whether a matching session was deleted.
+
+#### BUG-003: Repeated favorite deletion returns 204 instead of 404
+
+- Test: API-FAV-010
+- Endpoint: DELETE /api/recipes/favorites/{recipeId}
+- Proposed priority: P3
+- Classification: API contract clarification
+
+Steps to reproduce:
+
+1. Authenticate a test user.
+2. Add a recipe to favorites.
+3. Remove the recipe from favorites.
+4. Repeat the same deletion request.
+5. Check the HTTP response status.
+
+Expected result in the current test: HTTP 404.
+
+Actual result: HTTP 204 No Content.
+
+The backend deletes the favorite relationship without checking the number of affected rows.
+
+Swagger documents both 204 and 404 responses but does not explicitly define the behavior of repeated deletion. The API may intentionally support idempotent deletion. Product requirements must be clarified before confirming this as an application defect.
+
+### 15.5. Expected failure handling
+
+The three known API discrepancies remain covered by automated tests.
+
+The expected failure conditions are restricted to the known HTTP 204 response. The original HTTP status assertions remain unchanged.
+
+Unexpected response statuses are not automatically accepted as expected failures.
+
+The discrepancies were reproduced locally and confirmed through Playwright JSON report assertion errors.
+
+No functional assertions were weakened to obtain a successful regression result.
+
+### 15.6. CI and Jira integration audit
+
+The existing GitHub Actions workflow and Jira reporting script were reviewed.
+
+The current implementation supports:
+
+- Docker-based application and test execution.
+- HTML and JSON report artifacts.
+- Docker diagnostics.
+- Environment-based secret configuration.
+- Jira webhook reporting for unexpected test failures.
+- Docker cleanup after execution.
+
+Known expected failures are not automatically submitted to Jira because the workflow triggers Jira reporting only after a failed test run, and the reporting script filters unexpected failures.
+
+The existing CI and Jira implementation was preserved during Step 5 to avoid introducing duplicate issue creation or unverified integration changes.
+
+Actual GitHub Actions execution, Jira webhook delivery and duplicate prevention remain pending for the next project stage.
+
+### 15.7. Step 5 conclusion
+
+Database integration, cleanup auditing, targeted testing and full local regression have been completed.
+
+The final local regression contains zero unexpected failures and three documented expected failures.
+
+No generated test users or recipes matching the audited patterns remained after execution.
+
+The application source code was not modified.
+
+The known API discrepancies are documented for Jira processing and requirement clarification.
+
+Step 5 local validation completed successfully.

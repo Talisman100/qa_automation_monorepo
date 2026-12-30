@@ -228,7 +228,7 @@ test.describe('Auth API - Logout', () => {
     const response = await request.post('/api/auth/logout');
 
     test.fail(
-      true,
+      response.status() === 204,
       'Contract discrepancy: Swagger declares bearerAuth, but the endpoint accepts unauthenticated requests'
     );
 
@@ -271,7 +271,7 @@ test.describe('Auth API - Logout', () => {
       });
 
       test.fail(
-        true,
+        response.status() === 204,
         'Contract discrepancy: Swagger documents 404, but the backend does not check whether the session exists'
       );
 
