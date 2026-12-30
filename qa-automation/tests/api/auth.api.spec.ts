@@ -1,4 +1,3 @@
-
 import { test, expect } from '../../fixtures';
 import { registerApiUser } from '../helpers/api-auth';
 
@@ -222,20 +221,23 @@ test.describe('Auth API - Logout', () => {
     expect(body.message).toBe('UnauthorizedError');
   });
 
-  test('API-AUTH-009: Reject logout without authorization', async ({
+  // Known application defect: QAUTO-11
+  // Jira: https://tanja19121983.atlassian.net/browse/QAUTO-11
+  // Expected HTTP 401, actual HTTP 204.
+  // Re-enable this test after the application defect is fixed.
+  test.skip('API-AUTH-009: Reject logout without authorization', async ({
     request,
   }) => {
     const response = await request.post('/api/auth/logout');
 
-    test.fail(
-      response.status() === 204,
-      'Contract discrepancy: Swagger declares bearerAuth, but the endpoint accepts unauthenticated requests'
-    );
-
     expect(response.status()).toBe(401);
   });
 
-  test('API-AUTH-010: Reject logout with nonexistent session', async ({
+  // Known application defect: QAUTO-9
+  // Jira: https://tanja19121983.atlassian.net/browse/QAUTO-9
+  // Expected HTTP 404, actual HTTP 204.
+  // Re-enable this test after the application defect is fixed.
+  test.skip('API-AUTH-010: Reject logout with nonexistent session', async ({
     request,
     playwright,
     baseURL,
@@ -269,11 +271,6 @@ test.describe('Auth API - Logout', () => {
       const response = await isolatedRequest.post('/api/auth/logout', {
         headers: authenticatedApi.headers,
       });
-
-      test.fail(
-        response.status() === 204,
-        'Contract discrepancy: Swagger documents 404, but the backend does not check whether the session exists'
-      );
 
       expect(response.status()).toBe(404);
     } finally {

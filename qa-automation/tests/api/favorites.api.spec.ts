@@ -467,7 +467,11 @@ test.describe('Favorites API - Delete favorite', () => {
     expect(favorites.data[0].id).toBe(recipeId);
   });
 
-  test('API-FAV-010: Return 404 when removing missing favorite', async ({
+  // Known application defect: QAUTO-10
+  // Jira: https://tanja19121983.atlassian.net/browse/QAUTO-10
+  // Expected HTTP 404, actual HTTP 204.
+  // Re-enable this test after the application defect is fixed.
+  test.skip('API-FAV-010: Return 404 when removing missing favorite', async ({
     request,
     authenticatedApi,
   }, testInfo) => {
@@ -502,12 +506,6 @@ test.describe('Favorites API - Delete favorite', () => {
       {
         headers: authenticatedApi.headers,
       }
-    );
-
-    // Mark only the known contract discrepancy.
-    test.fail(
-      response.status() === 204,
-      'Swagger documents 404, but the backend returns 204 for a missing favorite'
     );
 
     expect(response.status()).toBe(404);

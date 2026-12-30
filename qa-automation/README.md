@@ -187,7 +187,10 @@ The following areas are excluded from the current automation scope:
 - Test coverage planning: completed.
 - API automation: completed locally (46 tests).
 - UI automation: completed locally (20 tests; one justified exclusion).
-- Repeated parallel regression: completed locally (199 passed).
+- Repeated parallel regression (Step 4): completed locally (199 reported passed, including expected failures).
+- Database audit and local validation (Step 5): completed.
+- Jira defect reporting and test skipping (Step 6): completed locally.
+- Current full regression: 64 passed, 3 skipped, 0 failed.
 - Final CI verification: pending.
 
 ## 12. Test Suite Cleanup and Refactoring
@@ -288,7 +291,7 @@ test because the backend returns HTTP 200.
 - Negative rejection scenarios implemented: 11/14 (78.6%).
 - API tests: 46.
 - Regular successful API tests: 43.
-- Known expected failures: 3.
+- Known contract discrepancy tests: 3 (currently skipped with Jira links; see section 16).
 
 Operation coverage does not imply full contract compliance.
 
@@ -367,11 +370,11 @@ after recipe or user deletion.
 | CD-011 | POST favorites/{recipeId} | 401 response not explicitly documented | Returns 401 without authorization |
 | CD-012 | POST auth/login | Access token described as JWT | Backend generates an opaque token |
 
-Known expected-failure tests:
+Known contract discrepancy tests (previously expected failures, now skipped):
 
-- API-AUTH-009
-- API-AUTH-010
-- API-FAV-010
+- API-AUTH-009 — [QAUTO-11](https://tanja19121983.atlassian.net/browse/QAUTO-11)
+- API-AUTH-010 — [QAUTO-9](https://tanja19121983.atlassian.net/browse/QAUTO-9)
+- API-FAV-010 — [QAUTO-10](https://tanja19121983.atlassian.net/browse/QAUTO-10)
 
 These tests preserve the expected contract behavior
 instead of changing assertions to accept known discrepancies.
@@ -380,8 +383,9 @@ For API-AUTH-009, HTTP 401 is inferred from the declared
 bearer authentication requirement rather than an explicitly
 documented logout response.
 
-For API-FAV-010, the expected-failure annotation applies
-only when the known HTTP 204 response is received.
+Before Step 6, the expected-failure annotation for API-FAV-010 applied
+only when the known HTTP 204 response was received. The test now uses
+Playwright test.skip with its original assertion preserved (section 16).
 
 Other response structure discrepancies are documented
 while functional tests validate the actual API response.
@@ -482,9 +486,9 @@ workflow, HTML report, JSON report and Jira integration.
 
 Local execution has been validated.
 
-GitHub Actions execution and Jira integration verification
-remain pending until the final branch is pushed and a
-pull request is created.
+GitHub Actions execution remains pending until the final branch is
+pushed and a pull request is created. Local Jira webhook delivery
+was subsequently verified in Step 6 (section 16).
 
 ## 14. UI Test Implementation
 
@@ -563,7 +567,8 @@ execution count. Thus, the repeated result includes nine expected
 failure executions and does not imply full contract compliance.
 
 Step 4: UI implementation and repeated regression completed locally.
-GitHub Actions and Jira verification remain pending.
+At the end of Step 4, GitHub Actions and Jira verification were pending.
+See section 16 for subsequent local Jira verification.
 
 ## 15. Database Audit and Final Local Validation (Step 5)
 
@@ -621,7 +626,7 @@ The database cleanup audit confirmed zero remaining users and recipes matching t
 
 ### 15.4. Known API discrepancies prepared for Jira
 
-The following identifiers are internal references, not existing Jira issue keys. Priorities are proposed and subject to review.
+At Step 5, the following identifiers were internal references. They were subsequently linked to Jira issues in Step 6 (section 16). Priorities are proposed and subject to review.
 
 #### BUG-001: Logout returns 204 without authorization
 
@@ -686,7 +691,7 @@ The backend deletes the favorite relationship without checking the number of aff
 
 Swagger documents both 204 and 404 responses but does not explicitly define the behavior of repeated deletion. The API may intentionally support idempotent deletion. Product requirements must be clarified before confirming this as an application defect.
 
-### 15.5. Expected failure handling
+### 15.5. Expected failure handling (historical Step 5 state)
 
 The three known API discrepancies remain covered by automated tests.
 
@@ -715,7 +720,7 @@ Known expected failures are not automatically submitted to Jira because the work
 
 The existing CI and Jira implementation was preserved during Step 5 to avoid introducing duplicate issue creation or unverified integration changes.
 
-Actual GitHub Actions execution, Jira webhook delivery and duplicate prevention remain pending for the next project stage.
+At the end of Step 5, GitHub Actions execution, Jira webhook delivery and duplicate prevention verification were pending. Step 6 subsequently verified local webhook delivery; CI execution and duplicate prevention verification remain pending.
 
 ### 15.7. Step 5 conclusion
 
@@ -730,3 +735,104 @@ The application source code was not modified.
 The known API discrepancies are documented for Jira processing and requirement clarification.
 
 Step 5 local validation completed successfully.
+
+## 16. Jira Defect Reporting and Test Skipping (Step 6)
+
+### 16.1. Jira automation
+
+The existing enabled Jira automation, Playwright - Automatic Bug Report,
+was reused in the QA Automation – Tasteorama (QAUTO) project.
+The flow receives an incoming webhook, searches for an existing open Bug,
+and creates a Bug or adds a comment to a matching issue.
+
+The existing scripts/send-to-jira.ts script was extended with a
+--known-defects mode for reporting the reproduced contract discrepancies.
+Local execution loads the existing environment variables using dotenv:
+
+    npx tsx -r dotenv/config scripts/send-to-jira.ts --known-defects
+
+On Windows PowerShell, use npx.cmd instead of npx.
+This command was executed against the failure evidence before skipping
+the affected tests. Three webhook requests were accepted and three
+new Bugs were verified in the Jira backlog. Do not rerun this reporting
+command against the final skipped-test report to recreate the same issues.
+
+JIRA_WEBHOOK_URL and JIRA_SECRET are supplied through environment
+variables, not embedded in source code. The webhook token is passed
+through the X-Automation-Webhook-Token header.
+
+### 16.2. Registered discrepancies
+
+| Test | Internal reference | Jira Bug | Expected HTTP status | Actual HTTP status |
+|---|---|---|---:|---:|
+| API-AUTH-009 | BUG-001 / CD-001 | [QAUTO-11](https://tanja19121983.atlassian.net/browse/QAUTO-11) | 401 | 204 |
+| API-AUTH-010 | BUG-002 / CD-002 | [QAUTO-9](https://tanja19121983.atlassian.net/browse/QAUTO-9) | 404 | 204 |
+| API-FAV-010 | BUG-003 / CD-003 | [QAUTO-10](https://tanja19121983.atlassian.net/browse/QAUTO-10) | 404 | 204 |
+
+Each Bug description was reviewed in Jira and contains the test ID,
+source file, project, execution status, environment, endpoint,
+preconditions, reproduction steps, expected and actual results,
+impact and Playwright assertion error. Local attachment paths are
+references, not uploaded Jira attachments.
+
+These are reproduced API contract discrepancies. As documented in
+section 15.4, the intended logout authorization requirements and
+idempotent favorite deletion behavior still require product clarification.
+The 401 expectation is inferred from bearer authentication; repeated
+favorite deletion may intentionally return 204. Jira registration does
+not establish that these discrepancies are security vulnerabilities.
+
+### 16.3. Test skipping and traceability
+
+The three affected tests are retained in the source code and marked
+with the native Playwright test.skip mechanism. Comments link each
+skipped test to its corresponding Jira Bug.
+
+- tests/api/auth.api.spec.ts: API-AUTH-009 and API-AUTH-010.
+- tests/api/favorites.api.spec.ts: API-FAV-010.
+
+The previous test.fail annotations were removed from these tests.
+Their original expected HTTP status assertions and scenario logic
+remain intact. No other tests were skipped for these discrepancies.
+
+After the product behavior is fixed or the intended contract is
+formally clarified, review the Jira issue, remove the skip annotation,
+run the affected test, and execute the full regression suite. Update
+assertions only when supported by an agreed contract change.
+
+### 16.4. Local validation after skipping
+
+    npx tsc --noEmit
+    npx playwright test tests/api/auth.api.spec.ts --project=api --workers=4
+    npx playwright test tests/api/favorites.api.spec.ts --project=api --workers=4
+    npx playwright test --workers=4
+
+| Validation | Passed | Skipped | Failed | Duration |
+|---|---:|---:|---:|---|
+| Auth API | 8 | 2 | 0 | 1.9 s |
+| Favorites API | 9 | 1 | 0 | 2.7 s |
+| Full regression | 64 | 3 | 0 | 49.1 s |
+
+TypeScript validation completed without reported errors.
+
+| Project | Passed | Skipped |
+|---|---:|---:|
+| API | 43 | 3 |
+| Chromium UI | 20 | 0 |
+| Authentication setup | 1 | 0 |
+| Total | 64 | 3 |
+
+All 64 active executions passed. The three skipped tests are not
+counted as successful contract checks. The suite retains 46 API tests,
+20 UI tests and one authentication setup execution.
+
+### 16.5. Step 6 conclusion
+
+Three Jira Bugs were created through the existing automation and
+verified in the Jira interface. The associated tests remain in the
+suite with Jira traceability and native Playwright skipping.
+All remaining tests passed locally. No artificial defects were needed.
+
+GitHub Actions execution and verification of duplicate handling in a
+subsequent webhook run remain pending. Product clarification of the
+reported contract discrepancies also remains open.
