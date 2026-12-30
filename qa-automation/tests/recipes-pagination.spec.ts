@@ -1,4 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
+import { HomePage } from '../pageObjects/HomePage';
+
 import type {
   RecipeData,
   RecipesListResponseBody,
@@ -35,12 +37,26 @@ const mockRecipes = Array.from(
   (_, index) => buildMockRecipe(index + 1)
 );
 
-test('Recipes pagination with mocked API response', async ({ page }) => {
+test.use({
+  storageState: {
+    cookies: [],
+    origins: [],
+  },
+});
+
+test('UI-013 Recipes pagination with mocked API response', async ({
+  page,
+}) => {
+  const homePage = new HomePage(page);
+
   await page.route(
     url => url.pathname === '/api/recipes',
     async route => {
       const url = new URL(route.request().url());
-      const currentPage = Number(url.searchParams.get('page') || '1');
+
+      const currentPage = Number(
+        url.searchParams.get('page') || '1'
+      );
 
       const response: RecipesListResponseBody = {
         status: 200,
@@ -65,34 +81,50 @@ test('Recipes pagination with mocked API response', async ({ page }) => {
     }
   );
 
-  await page.goto('/');
+  await test.step('Verify first page', async () => {
+    await homePage.open();
 
-  await expect(page.locator('article')).toHaveCount(12);
+    await expect(homePage.recipeCards).toHaveCount(12);
+    await expect(homePage.recipeCount).toHaveText('13 recipes');
 
-  await expect(
-    page.getByRole('button', { name: '1', exact: true })
-  ).toBeVisible();
+    await expect(homePage.pageButton(1)).toBeVisible();
+    await expect(homePage.pageButton(2)).toBeVisible();
+    await expect(homePage.pageButton(3)).toHaveCount(0);
 
-  await expect(
-    page.getByRole('button', { name: '2', exact: true })
-  ).toBeVisible();
+    await expect(homePage.previousPageButton).toBeDisabled();
+    await expect(homePage.nextPageButton).toBeEnabled();
 
-  await expect(
-    page.getByRole('button', { name: '3', exact: true })
-  ).toHaveCount(0);
+    await expect(
+      homePage.recipeTitle('Mock Recipe 1')
+    ).toBeVisible();
+  });
 
-  await page.getByRole('button', {
-    name: '2',
-    exact: true,
-  }).click();
+  await test.step('Navigate to the second page', async () => {
+    await homePage.goToPage(2);
 
-  await expect(page.locator('article')).toHaveCount(1);
+    await expect(homePage.recipeCards).toHaveCount(1);
 
-  await expect(
-    page.getByText('Mock Recipe 13', { exact: true })
-  ).toBeVisible();
+    await expect(
+      homePage.recipeTitle('Mock Recipe 13')
+    ).toBeVisible();
 
-  await expect(
-    page.getByText('Mock Recipe 1', { exact: true })
-  ).toHaveCount(0);
+    await expect(
+      homePage.recipeTitle('Mock Recipe 1')
+    ).toHaveCount(0);
+
+    await expect(homePage.nextPageButton).toBeDisabled();
+    await expect(homePage.previousPageButton).toBeEnabled();
+  });
+
+  await test.step('Return to the first page', async () => {
+    await homePage.goToPreviousPage();
+
+    await expect(homePage.recipeCards).toHaveCount(12);
+
+    await expect(
+      homePage.recipeTitle('Mock Recipe 1')
+    ).toBeVisible();
+
+    await expect(homePage.previousPageButton).toBeDisabled();
+  });
 });

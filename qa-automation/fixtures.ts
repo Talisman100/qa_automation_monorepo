@@ -1,8 +1,14 @@
-
 import { test as base, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type {
+  Page,
+  APIRequestContext,
+} from '@playwright/test';
+
 import { LoginPage } from './pageObjects/LoginPage';
+import { RegisterPage } from './pageObjects/RegisterPage';
 import { AddRecipePage } from './pageObjects/AddRecipePage';
+import { HeaderComponent } from './pageObjects/HeaderComponent';
+
 import path from 'node:path';
 import type { Connection } from 'mysql2/promise';
 import { createDbConnection } from './db/db-client';
@@ -12,6 +18,7 @@ import {
   registerApiUser,
   loginApiUser,
 } from './tests/helpers/api-auth';
+
 import { cleanupApiUser } from './tests/helpers/api-cleanup';
 
 import type { RegisterRequest } from './types/api';
@@ -26,16 +33,28 @@ type AuthenticatedApiUser = RegisterRequest & {
 
 type Fixtures = {
   loginPage: LoginPage;
+  registerPage: RegisterPage;
+  header: HeaderComponent;
   authenticatedPage: Page;
   addRecipePage: AddRecipePage;
   db: Connection;
+  apiRequest: APIRequestContext;
   apiUser: RegisterRequest;
   authenticatedApi: AuthenticatedApiUser;
+  registeredUiUser: RegisterRequest;
 };
 
 export const test = base.extend<Fixtures>({
   loginPage: async ({ page }, use) => {
     await use(new LoginPage(page));
+  },
+
+  registerPage: async ({ page }, use) => {
+    await use(new RegisterPage(page));
+  },
+
+  header: async ({ page }, use) => {
+    await use(new HeaderComponent(page));
   },
 
   authenticatedPage: async ({ browser, baseURL }, use) => {
@@ -49,12 +68,11 @@ export const test = base.extend<Fixtures>({
 
     try {
       const page = await context.newPage();
+      const header = new HeaderComponent(page);
 
       await page.goto('/');
 
-      await expect(
-        page.getByText('My Profile', { exact: true })
-      ).toBeVisible();
+      await expect(header.profileLink).toBeVisible();
 
       await use(page);
     } finally {
@@ -82,7 +100,26 @@ export const test = base.extend<Fixtures>({
     }
   },
 
-  // API test user with automatic cleanup
+  // Independent backend request context
+  apiRequest: async ({ playwright }, use) => {
+    const context = await playwright.request.newContext({
+      baseURL:
+        process.env.API_BASE_URL ||
+        'http://localhost:4040',
+      storageState: {
+        cookies: [],
+        origins: [],
+      },
+    });
+
+    try {
+      await use(context);
+    } finally {
+      await context.dispose();
+    }
+  },
+
+  // Unique test user with automatic cleanup
   apiUser: async ({ db }, use) => {
     const user = generateApiUser();
 
@@ -113,6 +150,13 @@ export const test = base.extend<Fixtures>({
         Authorization: `Bearer ${accessToken}`,
       },
     });
+  },
+
+  // Registered user for independent UI login tests
+  registeredUiUser: async ({ apiRequest, apiUser }, use) => {
+    await registerApiUser(apiRequest, apiUser);
+
+    await use(apiUser);
   },
 });
 

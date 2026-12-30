@@ -6,7 +6,11 @@ const authFile = path.join(
   '../playwright/.auth/user.json'
 );
 
-setup('Authenticate user', async ({ page, loginPage }) => {
+setup('Authenticate user', async ({
+  page,
+  loginPage,
+  header,
+}) => {
   const email = process.env.TEST_EMAIL;
   const password = process.env.TEST_PASSWORD;
 
@@ -19,9 +23,7 @@ setup('Authenticate user', async ({ page, loginPage }) => {
 
   await page.waitForURL('/');
 
-  await expect(
-    page.getByText('My Profile', { exact: true })
-  ).toBeVisible();
+  await expect(header.profileLink).toBeVisible();
 
   await page.context().storageState({
     path: authFile,

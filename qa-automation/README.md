@@ -38,8 +38,8 @@ The project uses two main testing levels:
 - UI testing for critical user journeys and visible
   application behavior.
 
-API tests will provide broader functional coverage.
-UI tests will focus on essential end-to-end scenarios
+API tests provide broader functional coverage.
+UI tests focus on essential end-to-end scenarios
 without unnecessarily duplicating API coverage.
 
 ## 4. Risk-Based Prioritization
@@ -71,28 +71,33 @@ All endpoints are relative to /api.
 | GET | /recipes/favorites | Favorite recipes, empty list, user isolation | P1 |
 | DELETE | /recipes/favorites/{recipeId} | Remove favorite without deleting the original recipe | P1 |
 
-## 6. Planned UI Test Coverage
+## 6. UI Test Coverage
 
-| Scenario | Priority |
-| --- | --- |
-| Successful user registration | P0 |
-| Registration validation | P1 |
-| Successful login | P0 |
-| Login with invalid credentials | P0 |
-| Browse recipes | P0 |
-| Open recipe details | P0 |
-| Create a recipe | P0 |
-| Delete own recipe | P0 |
-| View own recipes | P1 |
-| Search recipes | P1 |
-| Filter recipes by category | P1 |
-| Filter recipes by ingredient | P1 |
-| Recipe pagination | P1 |
-| Add recipe to favorites | P1 |
-| Remove recipe from favorites | P1 |
-| Logout | P1 |
-| Reset filters | P2 |
-| Browser locale configuration | P2 |
+| ID | Scenario | Priority | Status |
+|---|---|---|---|
+| UI-001 | Successful user registration | P0 | Implemented |
+| UI-002 | Registration validation | P1 | Implemented |
+| UI-003 | Successful login | P0 | Implemented |
+| UI-004 | Login with invalid password | P0 | Implemented |
+| UI-005 | Authenticated state using storageState | P0 | Implemented |
+| UI-006 | Logout | P1 | Implemented |
+| UI-007 | Browse recipes | P0 | Implemented |
+| UI-008 | Search recipes by title | P1 | Implemented |
+| UI-009 | Filter by category | P1 | Implemented |
+| UI-010 | Filter by ingredient | P1 | Implemented |
+| UI-011 | Reset filters | P2 | Implemented |
+| UI-012 | Search with no results | P1 | Implemented |
+| UI-013 | Recipe pagination (mocked API) | P1 | Implemented |
+| UI-014 | Open recipe details | P0 | Implemented |
+| UI-015 | Create a recipe | P0 | Implemented |
+| UI-016 | Reject empty recipe form | P1 | Implemented |
+| UI-017 | View only own recipes | P1 | Implemented |
+| UI-018 | Delete own recipe | P0 | Excluded: no UI control |
+| UI-019 | Save recipe to favorites | P1 | Implemented |
+| UI-020 | View saved recipes | P1 | Implemented |
+| UI-021 | Remove recipe from favorites | P1 | Implemented |
+
+20 of 21 planned scenarios are implemented. UI-018 is covered at the API level instead.
 
 ## 7. Manual API Exploration
 
@@ -166,6 +171,12 @@ The following areas are excluded from the current automation scope:
 - Direct database assertions: application behavior must be
   verified through public API responses or the UI.
 
+- UI-018: deleting an own recipe through the UI is excluded because
+  the inspected frontend does not expose a deletion control.
+  API-REC-017–021 cover deletion and authorization behavior.
+- Browser locale configuration is excluded as an educational check
+  unrelated to Tasteorama functionality.
+
 ## 11. Implementation Status
 
 - Repository preparation: completed.
@@ -174,7 +185,9 @@ The following areas are excluded from the current automation scope:
 - Baseline test execution: completed.
 - API exploration: completed for the documented observations.
 - Test coverage planning: completed.
-- New API and UI automated tests: planned.
+- API automation: completed locally (46 tests).
+- UI automation: completed locally (20 tests; one justified exclusion).
+- Repeated parallel regression: completed locally (199 passed).
 - Final CI verification: pending.
 
 ## 12. Test Suite Cleanup and Refactoring
@@ -472,3 +485,82 @@ Local execution has been validated.
 GitHub Actions execution and Jira integration verification
 remain pending until the final branch is pushed and a
 pull request is created.
+
+## 14. UI Test Implementation
+
+### 14.1. Coverage and architecture
+
+The Chromium project contains 20 TypeScript UI tests covering the
+implemented scenarios in section 6. The authentication setup is
+a separate project dependency, not an additional product scenario.
+
+Page Objects: LoginPage, RegisterPage, HomePage, RecipeDetailsPage,
+AddRecipePage and ProfilePage. HeaderComponent encapsulates shared
+navigation and logout interactions. Existing fixtures, helpers and
+shared API response types are reused.
+
+UI tests verify visible user outcomes, including authentication,
+catalog results, recipe details, creation, form validation, own
+recipes and favorites. Pagination uses a controlled mocked API
+response; real API pagination is covered separately.
+
+### 14.2. Locator strategy
+
+Playwright role, label, placeholder and text locators are preferred.
+Existing stable test IDs are used where appropriate. CSS exceptions:
+
+- #photoInput: file upload input with a specific ID.
+- label: scopes validation errors to the corresponding form field.
+- Logout button SVG reference: the button has no accessible name.
+- .custom-select__control: visible React Select control, because its
+  non-searchable input is not the appropriate click target.
+
+first() is used to establish that at least one recipe card is visible,
+not to identify a specific recipe. No XPath or fixed waitForTimeout
+calls were found in the locator audit.
+
+### 14.3. Independence and test data
+
+Tests that perform login use separate generated accounts rather than
+the account reserved for shared storageState. Tests prepare their own
+required recipes and favorites using API helpers where appropriate.
+Generated accounts are cleaned up using restricted database cleanup.
+Database access is not used for functional assertions.
+
+The backend invalidates previous sessions on a new login. Favorites
+checks requiring an API token after UI login obtain a fresh token
+after the UI assertions, rather than reuse an invalidated token.
+
+Ingredient filtering uses substring matching in the backend
+(SQL LIKE with surrounding wildcards). For example, Egg may match
+Eggs, Egg Yolks or Egg White. UI checks reflect this actual behavior
+and verify that the displayed catalog matches the filtered response.
+
+### 14.4. Local validation
+
+From the qa-automation directory:
+
+    npx playwright test --project=chromium
+    npx tsc --noEmit
+    npx playwright test --repeat-each=3 --workers=4
+
+| Metric | Result |
+|---|---:|
+| API tests | 46 |
+| UI tests | 20 |
+| Authentication setup | 1 |
+| Single full run | 67 passed |
+| Repeated API executions | 138 |
+| Repeated UI executions | 60 |
+| Setup executions in repeated run | 1 |
+| Repeated full run | 199 passed |
+| Unexpected failures in repeated run | 0 |
+| Repeated run duration | 2.2 minutes |
+
+The repeated run used four workers. The three known API expected
+failures listed in section 13.5 are included in Playwright's successful
+execution count. Thus, the repeated result includes nine expected
+failure executions and does not imply full contract compliance.
+
+Step 4: UI implementation and repeated regression completed locally.
+GitHub Actions and Jira verification remain pending.

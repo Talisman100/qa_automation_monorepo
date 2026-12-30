@@ -1,6 +1,4 @@
-import { test, expect } from '@playwright/test';
-import { randomUUID } from 'node:crypto';
-import { RegisterPage } from '../pageObjects/RegisterPage';
+import { test, expect } from '../fixtures';
 
 test.use({
   storageState: {
@@ -10,70 +8,56 @@ test.use({
 });
 
 test.describe('User registration', () => {
-  let registerPage: RegisterPage;
-
-  test.beforeEach(async ({ page }) => {
-    registerPage = new RegisterPage(page);
+  test.beforeEach(async ({ registerPage }) => {
     await registerPage.open();
   });
 
-  test('User can register with valid data', async ({ page }) => {
-    const uniqueId = randomUUID();
-    const name = `QA User ${uniqueId.slice(0, 8)}`;
-    const email = `qa.${uniqueId}@example.com`;
-    const password = 'TestPassword123!';
-
-    await test.step('Fill registration form', async () => {
-      await registerPage.fillName(name);
-      await registerPage.fillEmail(email);
-      await registerPage.fillPassword(password);
-      await registerPage.fillRepeatPassword(password);
-      await registerPage.acceptTerms();
-    });
-
-    await test.step('Submit registration form', async () => {
-      await registerPage.submit();
+  test('UI-001 User can register with valid data', async ({
+    page,
+    registerPage,
+    header,
+    apiUser,
+  }) => {
+    await test.step('Register a new user', async () => {
+      await registerPage.register(apiUser);
     });
 
     await test.step('Verify successful registration', async () => {
       await expect(page).toHaveURL(/\/$/);
 
-      await expect(
-        page.getByText('My Profile', { exact: true })
-      ).toBeVisible();
+      await expect(header.profileLink).toBeVisible();
+      await expect(header.addRecipeLink).toBeVisible();
 
       await expect(
-        page.getByText('Add Recipe', { exact: true })
+        header.userName(apiUser.name)
       ).toBeVisible();
 
-      await expect(
-        page.getByText(name, { exact: true })
-      ).toBeVisible();
+      await expect(header.loginLink).toHaveCount(0);
     });
   });
 
-  test('Registration fails when name is empty', async ({ page }) => {
-    const email = `qa.${randomUUID()}@example.com`;
-    const password = 'TestPassword123!';
-
-    await test.step('Fill form without name', async () => {
-      await registerPage.fillName('');
-      await registerPage.fillEmail(email);
-      await registerPage.fillPassword(password);
-      await registerPage.fillRepeatPassword(password);
-      await registerPage.acceptTerms();
-    });
-
-    await test.step('Submit registration form', async () => {
-      await registerPage.submit();
+  test('UI-002 Registration fails when name is empty', async ({
+    page,
+    registerPage,
+    header,
+    apiUser,
+  }) => {
+    await test.step('Register without a name', async () => {
+      await registerPage.register({
+        ...apiUser,
+        name: '',
+      });
     });
 
     await test.step('Verify name validation error', async () => {
       await expect(
-        page.getByText('Name is required', { exact: true })
+        registerPage.nameRequiredError
       ).toBeVisible();
 
       await expect(page).toHaveURL(/\/auth\/register$/);
+
+      await expect(header.loginLink).toBeVisible();
+      await expect(header.profileLink).toHaveCount(0);
     });
   });
 });
