@@ -7,3 +7,4 @@ playwright/.auth
 .env
 .env.*
 !.env.example
+results.json
